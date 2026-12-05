@@ -1,0 +1,30 @@
+# galata-mcp's configuration. Every key is described in docs/configuration.md.
+# No secret is ever in this file: tokens and credentials come from the environment.
+
+listen  = "127.0.0.1:8760"                 # loopback, always
+address = "mcp.example.ts.net:8444"        # the Tailscale Serve address that forwards here
+markets = "http://127.0.0.1:8750"          # galata-markets
+voice   = "http://127.0.0.1:8790"          # the voice service, for the watcher's messages
+data    = "var"                            # where the record is kept, beside this file
+signals = ["varcov", "carry", "jump_risk", "macro"]
+
+[orders]
+market_pct = "1"                           # how far from the mid a market order accepts, in percent
+
+[confirm]
+form_seconds   = 120                       # how long a form's approval is awaited
+page_seconds   = 600                       # how long a page's approval is awaited
+page_above_usd = "500"                     # an order worth more is approved on the page only
+page_only      = false                     # true: every order is approved on the page
+
+[[login]]
+login = "owner@example.com"
+grant = "trade"
+
+[[login]]
+login = "reader@example.com"
+grant = "book"
+
+[[client]]
+name  = "dictator"                         # its credential: GALATA_MCP_CLIENT_TOKEN_DICTATOR
+grant = "book"
