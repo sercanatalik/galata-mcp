@@ -46,6 +46,10 @@ not loopback, an empty allow-list, a secret in the file, a missing secret.
 Then forward a Tailscale Serve port to it, and add the Serve address to Claude
 Code (`docs/dictator.md` has both, and the bridge for Dictator).
 
+To keep it running on a Mac with its secrets from galata-vault:
+`scripts/install-service.sh` (`docs/configuration.md`, "Running it as a
+service").
+
 ## Documents
 
 | | |

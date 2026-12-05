@@ -9,6 +9,9 @@ echo "== names"
 scripts/check-names.sh
 scripts/check-names-selftest.sh
 
+echo "== scripts"
+for script in scripts/*.sh; do bash -n "$script"; done
+
 echo "== build"
 cargo build --locked --all-targets
 
@@ -17,5 +20,8 @@ cargo clippy --locked --all-targets -- -D warnings
 
 echo "== tests"
 cargo test --locked
+
+echo "== launcher"
+scripts/run-mcp-selftest.sh target/debug/galata-mcp
 
 echo "check-all: passed"

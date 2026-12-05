@@ -311,3 +311,25 @@ async fn the_program_does_not_start_on_a_refused_configuration() {
     let (started, _, err) = run(&[], &[]).await;
     assert!(!started && err.contains("usage:"), "{err}");
 }
+
+/// What a launcher asks the vault for: the names a configuration needs, and no value.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_program_names_the_secrets_a_configuration_needs() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("galata-mcp.toml");
+    let base = "listen = \"127.0.0.1:8760\"\naddress = \"mcp.example.ts.net\"\nmarkets = \"http://127.0.0.1:1\"\n";
+    let callers = "\n[[login]]\nlogin = \"owner@example.com\"\ngrant = \"trade\"\n";
+    std::fs::write(&config, format!("{base}{callers}")).unwrap();
+    let (ok, out, _) = run(&["secrets", "--config", config.to_str().unwrap()], &[]).await;
+    assert!(ok);
+    assert_eq!(out, "GALATA_MARKETS_TOKEN_MCP\n");
+    std::fs::write(&config, format!("{base}voice = \"http://127.0.0.1:2\"\n{callers}\n[[client]]\nname = \"side-car\"\ngrant = \"book\"\n")).unwrap();
+    let (ok, out, _) = run(&["secrets", "--config", config.to_str().unwrap()], &[]).await;
+    assert!(ok);
+    assert_eq!(out, "GALATA_MARKETS_TOKEN_MCP\nGALATA_VOICE_TOKEN\nGALATA_MCP_CLIENT_TOKEN_SIDE_CAR\n");
+    // A configuration the service refuses names its fault here too, and names no secret.
+    std::fs::write(&config, base).unwrap();
+    let (ok, out, err) = run(&["secrets", "--config", config.to_str().unwrap()], &[]).await;
+    assert!(!ok && out.is_empty() && err.contains("no caller is listed"), "{err}");
+}
+
