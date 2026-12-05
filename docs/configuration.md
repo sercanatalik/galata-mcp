@@ -41,6 +41,56 @@ four, the service does not start.
 
 A missing one stops the start, naming the variable.
 
+`galata-mcp secrets --config <file>` prints the names a configuration needs,
+one a line, and never a value: what a launcher asks the vault for. A
+configuration the service would refuse is refused there too, with the same
+reason.
+
+## Running it as a service
+
+`scripts/run-mcp.sh` starts the service in the foreground with its secrets
+from galata-vault, and `scripts/install-service.sh` installs it as a launchd
+job on a Mac (`com.galata.mcp`: started at login, restarted if it ends).
+
+| What | Where |
+|---|---|
+| the program | `target/release/galata-mcp` (`cargo build --release`) |
+| the configuration | `var/galata-mcp.toml` |
+| the vault token | `var/tokens/mcp.gvt`, mode 0600 |
+| the record | where `data` says; `data = "."` keeps it beside the configuration |
+| the log | `var/logs/mcp.log` |
+
+`var/` is not tracked: it names the machine, its owner and the accounts.
+
+**The vault token is the service's own.** It is a read token minted for the
+names `galata-mcp secrets` prints and no other, so the service can read its
+own secrets and nothing else in the vault:
+
+```sh
+gv token mint --env <project>/<environment> --scope read --ttl 365d --json \
+    --only GALATA_MARKETS_TOKEN_MCP --only GALATA_VOICE_TOKEN
+```
+
+Keep the `token` of the answer in `var/tokens/mcp.gvt` (mode 0600) and its
+`id` beside it, to revoke it by when it is replaced. A read token lasts a year
+at most: mint the next before then, or the service cannot restart. A client
+added to the configuration is one more name, and so a new token. `gv run`
+replaces itself with the service, so nothing else holds the values. The
+launcher needs galata-vault 0.5.0 or newer: an older `gv` ignored a token file
+and read through the owner's key.
+
+```sh
+scripts/run-mcp.sh --check       # every precondition, and start nothing
+scripts/install-service.sh       # write the job and start it (again)
+scripts/install-service.sh --status
+scripts/install-service.sh --remove
+tailscale serve --bg --https=<serve port> http://127.0.0.1:<listen port>
+```
+
+An install runs the check first, so a job that cannot start is never written.
+To take the service away: `scripts/install-service.sh --remove` and
+`tailscale serve --https=<serve port> off`. No other service notices.
+
 ## Who may call
 
 Two kinds of caller, and no sign-in of galata-mcp's own.

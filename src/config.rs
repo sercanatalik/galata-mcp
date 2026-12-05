@@ -279,6 +279,17 @@ impl Config {
         format!("{CLIENT_TOKEN_PREFIX}{}", name.to_ascii_uppercase().replace('-', "_"))
     }
 
+    /// The environment variables this configuration's secrets are taken from, in order:
+    /// what a launcher asks the vault for, and nothing else.
+    pub fn secret_names(&self) -> Vec<String> {
+        let mut names = vec![MARKETS_TOKEN.to_string()];
+        if self.voice.is_some() {
+            names.push(VOICE_TOKEN.to_string());
+        }
+        names.extend(self.clients.keys().map(|name| Config::client_token_var(name)));
+        names
+    }
+
     /// Take the secrets this configuration needs from `env`. A missing one is named.
     pub fn secrets(&self, env: &dyn Fn(&str) -> Option<String>) -> Result<Secrets, String> {
         let need = |var: &str, what: &str| -> Result<String, String> {

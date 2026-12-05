@@ -4,6 +4,10 @@
 
 ### Added
 
+- `galata-mcp secrets --config <file>`: the names of the secrets a
+  configuration needs, and never a value. `scripts/run-mcp.sh` starts the
+  service with those from galata-vault through the service's own read token,
+  and `scripts/install-service.sh` installs it as a launchd job.
 - `galata-mcp serve`: an MCP server (revision 2026-07-28, each request standing
   alone) over galata-markets and the voice feed, on loopback, reached through
   Tailscale Serve.
