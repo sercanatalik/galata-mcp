@@ -141,6 +141,21 @@ Reads that were answered leave no line; the service's log (standard error)
 has one line for every call, naming the caller and the tool and never an
 argument or an answer.
 
+**The log says which device.** For a call through Tailscale Serve, a line
+names the tailnet address Serve says it came from, and so do an approval, a
+decline and a refusal:
+
+```
+owner@example.com (login, from 100.64.0.7) called prices: answered
+dictator (local client) called health: answered
+owner@example.com (login, from 100.64.0.7) approved m… by page (proposed by dictator)
+refused stranger@example.com at 100.64.0.9: whoami: the login … is not listed
+```
+
+`tailscale status` names the device at an address. A local client runs on the
+service's own machine, so its lines name no address. The record's `caller` of
+a caller refused through Serve is the same `<login> at <address>`.
+
 Every line has `at_ms` (milliseconds since 1970), `caller` and `event`; an
 order's lines have its `id`.
 

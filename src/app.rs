@@ -173,8 +173,9 @@ impl App {
         out
     }
 
-    /// One line to the service's log. A line names who called and what
-    /// became of it; it never holds an argument, an answer or a secret.
+    /// One line to the service's log. A line names who called, from which
+    /// tailnet address where Serve stated one, and what became of it; it
+    /// never holds an argument, an answer or a secret.
     pub fn log(&self, line: &str) {
         eprintln!("galata-mcp: {}", self.clean(line));
     }
@@ -184,6 +185,14 @@ impl App {
         let reason = self.clean(reason);
         self.record.refused(self.clock.now_ms(), who, what, &reason);
         self.log(&format!("refused {who}: {what}: {reason}"));
+    }
+
+    /// A caller that was admitted and asked for what it may not have. The
+    /// record names the caller; the log also says where it called from.
+    pub fn refuse_caller(&self, caller: &Caller, what: &str, reason: &str) {
+        let reason = self.clean(reason);
+        self.record.refused(self.clock.now_ms(), caller.name(), what, &reason);
+        self.log(&format!("refused {}: {what}: {reason}", caller.described()));
     }
 
     fn page_address(&self, approval_id: &str) -> String {
@@ -196,12 +205,12 @@ impl App {
     pub async fn call(&self, caller: &Caller, tool: &str, args: &Args, with: With) -> Result<Reply, Denied> {
         let Some(def) = tools::catalogue().into_iter().find(|t| t.name == tool) else {
             let reason = format!("there is no tool `{tool}`");
-            self.refuse(caller.name(), tool, &reason);
+            self.refuse_caller(caller, tool, &reason);
             return Err(Denied(reason));
         };
         if caller.grant < def.grant {
             let reason = format!("`{tool}` needs the grant `{}`; `{}` holds `{}`", def.grant.name(), caller.name(), caller.grant.name());
-            self.refuse(caller.name(), tool, &reason);
+            self.refuse_caller(caller, tool, &reason);
             return Err(Denied(reason));
         }
         self.lapse_what_is_due();
@@ -214,7 +223,7 @@ impl App {
             Reply::Fail(_) => "failed",
             Reply::Form { .. } => "asked for approval by form",
         };
-        self.log(&format!("{} ({}) called {tool}: {ended}", caller.name(), caller.kind()));
+        self.log(&format!("{} called {tool}: {ended}", caller.described()));
         Ok(match reply {
             Reply::Fail(why) => Reply::Fail(self.clean(&why)),
             Reply::Answer(value) => Reply::Answer(serde_json::from_str(&self.clean(&value.to_string())).unwrap_or(value)),
@@ -659,12 +668,12 @@ impl App {
             };
         };
         if yes {
-            match self.approve(&approval_id, caller.name(), "form").await {
+            match self.approve(&approval_id, caller, "form").await {
                 Ok(outcome) => Reply::Answer(outcome),
                 Err(why) => Reply::Fail(why),
             }
         } else {
-            self.decline(&approval_id, caller.name());
+            self.decline(&approval_id, caller);
             Reply::Answer(json!({"order_id": order_id, "state": "declined", "sent": false, "note": "the user did not approve: nothing was sent"}))
         }
     }
@@ -841,9 +850,11 @@ impl App {
         self.codec.open_with(token, format!("page|{login}|{approval_id}").as_bytes()).is_ok()
     }
 
-    pub fn decline(&self, approval_id: &str, by: &str) -> bool {
+    pub fn decline(&self, approval_id: &str, who: &Caller) -> bool {
+        let by = who.name();
         let Some(gone) = self.pending.lock().expect("lock").remove(approval_id) else { return false };
         let now = self.clock.now_ms();
+        self.log(&format!("{} declined {} (proposed by {})", who.described(), gone.approval_id, gone.proposed_by));
         match gone.action {
             Action::Place(_) => self.record.step(now, by, "declined", &gone.order_id, json!({"reason": format!("declined by {by}")})),
             Action::Amend { .. } => self.record.step(now, by, "amend_declined", &gone.order_id, json!({"approval": gone.approval_id})),
@@ -853,7 +864,8 @@ impl App {
 
     /// Send the one order an approval was given for, once. The held order is
     /// taken out before anything is sent, so a second approval finds nothing.
-    pub async fn approve(&self, approval_id: &str, by: &str, how: &str) -> Result<Value, String> {
+    pub async fn approve(&self, approval_id: &str, who: &Caller, how: &str) -> Result<Value, String> {
+        let by = who.name();
         let now = self.clock.now_ms();
         let taken = {
             let mut pending = self.pending.lock().expect("lock");
@@ -872,7 +884,7 @@ impl App {
             Some(Ok(held)) => held,
         };
         let id = held.order_id.clone();
-        self.log(&format!("{by} approved {} by {how} (proposed by {})", held.approval_id, held.proposed_by));
+        self.log(&format!("{} approved {} by {how} (proposed by {})", who.described(), held.approval_id, held.proposed_by));
         match &held.action {
             Action::Place(terms) => {
                 self.record.step(now, by, "approved", &id, json!({"by": by, "how": how}));

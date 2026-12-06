@@ -25,6 +25,9 @@ pub enum Who {
 pub struct Caller {
     pub who: Who,
     pub grant: Grant,
+    /// The tailnet address Tailscale Serve says the request came from: the
+    /// device. A local client has none; it runs on the service's own machine.
+    pub from: Option<String>,
 }
 
 impl Caller {
@@ -41,6 +44,14 @@ impl Caller {
 
     pub fn kind(&self) -> &'static str {
         if self.is_login() { "login" } else { "local client" }
+    }
+
+    /// The caller as the log names it: who, what kind, and from which tailnet address.
+    pub fn described(&self) -> String {
+        match &self.from {
+            Some(from) => format!("{} ({}, from {from})", self.name(), self.kind()),
+            None => format!("{} ({})", self.name(), self.kind()),
+        }
     }
 }
 
@@ -71,6 +82,15 @@ pub fn through_serve(headers: &HeaderMap) -> bool {
         .any(|name| headers.contains_key(*name))
 }
 
+/// The address Tailscale Serve says a request came from. Serve writes it, so
+/// only the last address of the header is its own; anything that is not the
+/// text of an address is not repeated in a log or a record.
+pub fn stated_address(headers: &HeaderMap) -> Option<String> {
+    let last = header(headers, "x-forwarded-for")?.rsplit(',').next()?.trim();
+    let plain = !last.is_empty() && last.len() <= 45 && last.chars().all(|c| c.is_ascii_hexdigit() || c == '.' || c == ':');
+    plain.then(|| last.to_string())
+}
+
 /// The address a request names is checked first, then who sent it.
 pub fn admit(headers: &HeaderMap, config: &Config, secrets: &Secrets) -> Result<Admission, Misdirected> {
     let served = through_serve(headers);
@@ -93,7 +113,8 @@ pub fn admit(headers: &HeaderMap, config: &Config, secrets: &Secrets) -> Result<
     let bearer = header(headers, "authorization").and_then(|v| v.strip_prefix("Bearer ").or_else(|| v.strip_prefix("bearer "))).map(str::trim);
     if served {
         // Where it came from, as Serve states it: the tailnet address, and the login where there is one.
-        let from = header(headers, "x-forwarded-for").unwrap_or("an address Serve did not state");
+        let stated = stated_address(headers);
+        let from = stated.as_deref().unwrap_or("an address Serve did not state");
         if bearer.is_some() {
             let who = match header(headers, "tailscale-user-login") {
                 Some(login) => format!("{} at {from}", login.to_ascii_lowercase()),
@@ -112,8 +133,8 @@ pub fn admit(headers: &HeaderMap, config: &Config, secrets: &Secrets) -> Result<
         };
         let login = login.to_ascii_lowercase();
         return Ok(match config.logins.get(&login) {
-            Some(grant) => Admission::Admitted(Caller { who: Who::Login(login), grant: *grant }),
-            None => Admission::Refused { who: login.clone(), reason: format!("the login `{login}` is not listed in galata-mcp's allow-list") },
+            Some(grant) => Admission::Admitted(Caller { who: Who::Login(login), grant: *grant, from: stated }),
+            None => Admission::Refused { who: format!("{login} at {from}"), reason: format!("the login `{login}` is not listed in galata-mcp's allow-list") },
         });
     }
 
@@ -131,7 +152,31 @@ pub fn admit(headers: &HeaderMap, config: &Config, secrets: &Secrets) -> Result<
         }
     }
     Ok(match found.and_then(|name| config.clients.get(&name).map(|grant| (name, *grant))) {
-        Some((name, grant)) => Admission::Admitted(Caller { who: Who::Client(name), grant }),
+        Some((name, grant)) => Admission::Admitted(Caller { who: Who::Client(name), grant, from: None }),
         None => Admission::Refused { who: "a local program".to_string(), reason: "the credential presented is no listed client's".to_string() },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stated(value: &str) -> Option<String> {
+        let mut headers = HeaderMap::new();
+        headers.insert("x-forwarded-for", value.parse().unwrap());
+        stated_address(&headers)
+    }
+
+    #[test]
+    fn the_address_serve_states_is_the_last_one_and_only_an_address() {
+        assert_eq!(stated("100.64.0.7").as_deref(), Some("100.64.0.7"));
+        assert_eq!(stated("fd7a:115c:a1e0::7").as_deref(), Some("fd7a:115c:a1e0::7"));
+        // What a client wrote before Serve's own address is not Serve's.
+        assert_eq!(stated("10.0.0.1, 100.64.0.7").as_deref(), Some("100.64.0.7"));
+        // Text that is no address is never repeated.
+        assert_eq!(stated("owner@example.com approved m1 by page"), None);
+        assert_eq!(stated("100.64.0.7, someone else"), None);
+        assert_eq!(stated(&"1".repeat(46)), None);
+        assert_eq!(stated_address(&HeaderMap::new()), None);
+    }
 }
