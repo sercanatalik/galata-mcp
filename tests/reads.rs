@@ -361,7 +361,7 @@ async fn the_voice_service_down_is_named_and_prices_still_answer() {
     let config = config.replace(&voice_line, &format!("voice = \"{dead}\""));
     let parsed = galata_mcp::config::Config::parse(&config, std::path::Path::new("/")).unwrap();
     let app = galata_mcp::app::App::new(parsed.clone(), parsed.secrets(&common::env_of(&[("dictator", "trade"), ("notes", "markets")])).unwrap(), galata_mcp::app::Clock::system()).unwrap();
-    let caller = galata_mcp::admit::Caller { who: galata_mcp::admit::Who::Login("reader@example.com".into()), grant: galata_mcp::config::Grant::Book };
+    let caller = galata_mcp::admit::Caller { who: galata_mcp::admit::Who::Login("reader@example.com".into()), grant: galata_mcp::config::Grant::Book, from: None };
     let reply = app.call(&caller, "watcher_messages", &serde_json::Map::new(), Default::default()).await.unwrap();
     let galata_mcp::app::Reply::Fail(said) = reply else { panic!("{reply:?}") };
     assert!(said.contains("the voice service cannot be reached"), "{said}");

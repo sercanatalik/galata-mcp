@@ -274,17 +274,17 @@ async fn the_service_as_a_process_logs_who_called_and_never_a_secret() {
     let output = child.wait_with_output().await.unwrap();
     let (out, log) = (String::from_utf8_lossy(&output.stdout).to_string(), String::from_utf8_lossy(&output.stderr).to_string());
     assert!(out.is_empty(), "the service writes nothing to standard output: {out}");
-    // Who called what, by name; reads included.
+    // Who called what, by name, and from which tailnet address where Serve stated one; reads included.
     for line in [
         "serving on 127.0.0.1:",
-        "owner@example.com (login) called prices: answered",
+        "owner@example.com (login, from 100.64.0.7) called prices: answered",
         "dictator (local client) called health: answered",
         "dictator (local client) called watcher_messages: answered",
-        "refused stranger@example.com: whoami:",
+        "refused stranger@example.com at 100.64.0.7: whoami:",
         "refused a local program: whoami:",
-        "owner@example.com (login) called risk: failed",
-        "owner@example.com (login) called place_order: answered",
-        &format!("owner@example.com approved {id} by page (proposed by owner@example.com)"),
+        "owner@example.com (login, from 100.64.0.7) called risk: failed",
+        "owner@example.com (login, from 100.64.0.7) called place_order: answered",
+        &format!("owner@example.com (login, from 100.64.0.7) approved {id} by page (proposed by owner@example.com)"),
     ] {
         assert!(log.contains(line), "the log lacks `{line}`:\n{log}");
     }

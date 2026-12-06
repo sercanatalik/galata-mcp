@@ -164,12 +164,12 @@ fn page(title: &str, body: &str) -> Html<String> {
 }
 
 /// The page is a person's: only a tailnet login holding `trade` opens it.
-fn approver(app: &App, request_admission: Option<&Admission>, what: &str) -> Result<String, Response> {
+fn approver(app: &App, request_admission: Option<&Admission>, what: &str) -> Result<Caller, Response> {
     match request_admission {
-        Some(Admission::Admitted(caller)) if caller.is_login() && caller.grant >= Grant::Trade => Ok(caller.name().to_string()),
+        Some(Admission::Admitted(caller)) if caller.is_login() && caller.grant >= Grant::Trade => Ok(caller.clone()),
         Some(Admission::Admitted(caller)) => {
             let reason = format!("approving an order needs a tailnet login holding the grant `trade`; `{}` is a {} holding `{}`", caller.name(), caller.kind(), caller.grant.name());
-            app.refuse(caller.name(), what, &reason);
+            app.refuse_caller(caller, what, &reason);
             Err((StatusCode::FORBIDDEN, page("Not yours to approve", &format!("<p>{}</p>", escape(&reason)))).into_response())
         }
         Some(Admission::Refused { who, reason }) => {
@@ -195,7 +195,7 @@ fn no_longer_held(app: &App, id: &str) -> Response {
 
 async fn confirm_page(State(app): State<Arc<App>>, Path(id): Path<String>, Extension(admission): Extension<Admission>) -> Response {
     let login = match approver(&app, Some(&admission), "confirm page") {
-        Ok(login) => login,
+        Ok(caller) => caller.name().to_string(),
         Err(refusal) => return refusal,
     };
     let Some(held) = app.held(&id) else { return no_longer_held(&app, &id) };
@@ -219,19 +219,20 @@ struct Answer {
 }
 
 /// An approval or a decline: from this service's own page, by the login the token was issued to.
-fn answered_by(app: &App, headers: &HeaderMap, admission: &Admission, id: &str, token: &str) -> Result<String, Response> {
-    let login = approver(app, Some(admission), "approval")?;
+fn answered_by(app: &App, headers: &HeaderMap, admission: &Admission, id: &str, token: &str) -> Result<Caller, Response> {
+    let caller = approver(app, Some(admission), "approval")?;
+    let login = caller.name().to_string();
     let own = format!("https://{}", app.config.address);
     let from_own_page = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()).is_some_and(|origin| origin.eq_ignore_ascii_case(&own));
     if !from_own_page || !app.page_token_holds(&login, id, token) {
-        app.refuse(&login, "approval", "an approval was submitted that did not come from this order's own page");
+        app.refuse_caller(&caller, "approval", "an approval was submitted that did not come from this order's own page");
         return Err((
             StatusCode::BAD_REQUEST,
             page("Not taken", "<p>This answer did not come from the order's own page, or the page is too old. Nothing was sent. Open the order's page again.</p>"),
         )
             .into_response());
     }
-    Ok(login)
+    Ok(caller)
 }
 
 async fn confirm_approve(
@@ -241,14 +242,15 @@ async fn confirm_approve(
     headers: HeaderMap,
     Form(answer): Form<Answer>,
 ) -> Response {
-    let login = match answered_by(&app, &headers, &admission, &id, &answer.token) {
-        Ok(login) => login,
+    let caller = match answered_by(&app, &headers, &admission, &id, &answer.token) {
+        Ok(caller) => caller,
         Err(refusal) => return refusal,
     };
+    let login = caller.name().to_string();
     if app.held(&id).is_none() {
         return no_longer_held(&app, &id);
     }
-    match app.approve(&id, &login, "page").await {
+    match app.approve(&id, &caller, "page").await {
         Ok(outcome) => {
             let pretty = serde_json::to_string_pretty(&outcome).unwrap_or_default();
             let sent = outcome["state"].as_str() == Some("sent") || outcome["amend_sent"] == Value::Bool(true);
@@ -266,11 +268,11 @@ async fn confirm_decline(
     headers: HeaderMap,
     Form(answer): Form<Answer>,
 ) -> Response {
-    let login = match answered_by(&app, &headers, &admission, &id, &answer.token) {
-        Ok(login) => login,
+    let caller = match answered_by(&app, &headers, &admission, &id, &answer.token) {
+        Ok(caller) => caller,
         Err(refusal) => return refusal,
     };
-    if app.decline(&id, &login) { page("Declined", "<p>Nothing was sent. You can close this page.</p>").into_response() } else { no_longer_held(&app, &id) }
+    if app.decline(&id, &caller) { page("Declined", "<p>Nothing was sent. You can close this page.</p>").into_response() } else { no_longer_held(&app, &id) }
 }
 
 /// The whole service as a router: `/mcp`, and `/confirm/<id>` with its two answers.

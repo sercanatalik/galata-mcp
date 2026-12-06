@@ -43,8 +43,8 @@ async fn a_login_not_listed_is_refused_saying_so_and_no_tool_runs() {
     assert!(listed[0]["description"].as_str().unwrap().starts_with(&said), "{}", listed[0]["description"]);
     let me = service.call(As::Login("stranger@example.com"), "whoami", json!({})).await;
     assert!(!me.ok && me.text == said && me.json.is_null(), "whoami tells a caller not admitted nothing but the refusal: {me:?}");
-    // Every refused request is one line of the record.
-    assert_eq!(service.record().iter().filter(|l| l["event"] == "refused" && l["caller"] == "stranger@example.com").count(), 3);
+    // Every refused request is one line of the record, naming the login and the device it came from.
+    assert_eq!(service.record().iter().filter(|l| l["event"] == "refused" && l["caller"] == "stranger@example.com at 100.64.0.7").count(), 3);
 }
 
 #[tokio::test]
@@ -208,7 +208,7 @@ async fn a_refused_call_leaves_one_entry_with_time_caller_and_reason() {
     let record = service.record();
     assert_eq!(record.len(), 1, "{record:?}");
     let line = &record[0];
-    assert_eq!((line["at_ms"].as_u64(), line["caller"].as_str(), line["event"].as_str(), line["what"].as_str()), (Some(common::NOW_MS), Some("stranger@example.com"), Some("refused"), Some("prices")));
+    assert_eq!((line["at_ms"].as_u64(), line["caller"].as_str(), line["event"].as_str(), line["what"].as_str()), (Some(common::NOW_MS), Some("stranger@example.com at 100.64.0.7"), Some("refused"), Some("prices")));
     assert!(line["reason"].as_str().unwrap().contains("not listed"));
     // A call outside the grant is one entry too, and an answered read is none.
     service.call(As::Login("guest@example.com"), "risk", json!({})).await;

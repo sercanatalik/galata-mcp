@@ -4,6 +4,9 @@
 
 ### Added
 
+- The log names the device: each call, approval, decline and refusal that
+  came through Tailscale Serve states the tailnet address Serve says it came
+  from. A caller refused through Serve is recorded as `<login> at <address>`.
 - `galata-mcp secrets --config <file>`: the names of the secrets a
   configuration needs, and never a value. `scripts/run-mcp.sh` starts the
   service with those from galata-vault through the service's own read token,
