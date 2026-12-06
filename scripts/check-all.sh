@@ -22,6 +22,7 @@ echo "== tests"
 cargo test --locked
 
 echo "== launcher"
-scripts/run-mcp-selftest.sh target/debug/galata-mcp
+# Where cargo built it: its own target directory, where one is set.
+scripts/run-mcp-selftest.sh "${CARGO_TARGET_DIR:-target}/debug/galata-mcp"
 
 echo "check-all: passed"
