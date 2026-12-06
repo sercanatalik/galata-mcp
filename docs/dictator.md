@@ -43,26 +43,40 @@ grant.
    ```
 
    `GALATA_MCP_CLIENT_TOKEN_DICTATOR` in the service's environment: a long
-   random value (`openssl rand -hex 32`).
+   random value. The service's vault token must name it too, so mint a new one
+   ([configuration.md](configuration.md#running-it-as-a-service)).
 
-2. **Store the same value in Dictator's secrets** under the name
-   `GALATA_MCP_CLIENT_TOKEN`. The value is typed on the Mac (`/secrets add
-   GALATA_MCP_CLIENT_TOKEN` in the assistant chat asks for it there); it never
-   enters the chat or the agent's virtual machine.
+2. **Keep the same value in a file** beside the service's vault token, readable
+   by the owner only, without printing it:
 
-3. **Add a Mac MCP server** in Dictator, and approve it on the Mac:
+   ```sh
+   (umask 077; openssl rand -hex 32 | tr -d '\n' > var/tokens/dictator.client)
+   gv set GALATA_MCP_CLIENT_TOKEN_DICTATOR < var/tokens/dictator.client
+   ```
+
+   Not in Dictator's secrets: Dictator copies those into the agent's virtual
+   machine (`~/.harness/secrets.env`), and the credential is meant to stay on
+   the Mac. Dictator runs as the owner, so the bridge it starts can read the
+   file.
+
+3. **Add a Mac MCP server** in Dictator, not a server in its virtual machine,
+   and approve it on the Mac. The agent can add it from the assistant chat
+   (`add_mac_server`), which brings up the same approval:
 
    | | |
    |---|---|
-   | Command | the path of the `galata-mcp` binary |
-   | Arguments | `bridge` `--client` `dictator` |
-   | Secrets | `GALATA_MCP_CLIENT_TOKEN` |
+   | Command | the full path of the `galata-mcp` binary |
+   | Arguments | `bridge` `--client` `dictator` `--token-file` `<full path of var/tokens/dictator.client>` |
+   | Secrets | none |
 
-   Dictator puts the named secret in the bridge's environment. The bridge
-   takes its credential from there, or from a file named with `--token-file`;
-   it refuses one given on its command line, where other programs could read
-   it. Where the service listens on another port than 8760, add `--url
-   http://127.0.0.1:<port>/mcp`.
+   The bridge takes its credential from `--token-file`, or from
+   `GALATA_MCP_CLIENT_TOKEN` in its environment; it refuses one given on its
+   command line, where other programs could read it. Where the service listens
+   on another port than 8760, add `--url http://127.0.0.1:<port>/mcp`.
+
+   To check: ask the agent to call galata's `whoami`. It answers the client's
+   name, `local client` and its grant, and the service's log has a line
+   `dictator (local client) called whoami: answered`.
 
 4. **Set the rules.** Dictator asks on the Mac before each call of a tool whose
    rule is *confirm*, which is every tool until changed. The read tools are
