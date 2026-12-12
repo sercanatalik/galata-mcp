@@ -118,7 +118,7 @@ pub fn catalogue() -> Vec<ToolDef> {
             name: "signals",
             grant: Grant::Markets,
             read_only: true,
-            description: "The newest values of a signal galata-markets computes at a horizon, each with the time it was computed. Signals include `varcov` (volatility, covariance and correlation), `carry`, `jump_risk` and `macro`.",
+            description: "The newest values of a signal galata-markets computes at a horizon, each with the time it was computed. Signals include `varcov` (volatility, covariance and correlation), `carry` and `macro`.",
             properties: || json!({"signal": s("The signal, such as `varcov`."), "horizon": s("The horizon, such as `1d` or `1h`."), "ticker": s("One instrument, alone or in a pair."), "measure": s("One measure only, as the signal names it."), "h": s("One step ahead only, where the signal forecasts several.")}),
             required: &["signal", "horizon"],
         },

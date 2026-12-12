@@ -255,7 +255,7 @@ impl Config {
             markets: raw.markets.trim_end_matches('/').to_string(),
             voice: raw.voice.map(|v| v.trim_end_matches('/').to_string()),
             data,
-            signals: raw.signals.unwrap_or_else(|| ["varcov", "carry", "jump_risk", "macro"].map(String::from).to_vec()),
+            signals: raw.signals.unwrap_or_else(|| ["varcov", "carry", "macro"].map(String::from).to_vec()),
             market_pct: match raw.orders.market_pct {
                 Some(text) => amount(&text, "orders.market_pct")?,
                 None => Decimal::ONE,
