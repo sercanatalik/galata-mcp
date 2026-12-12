@@ -118,7 +118,7 @@ async fn an_unknown_signal_is_told_so_with_the_signals_that_exist() {
     let unknown = read(&service, GUEST, "signals", json!({"signal": "horoscope", "horizon": "1d"})).await;
     assert!(!unknown.ok);
     assert!(unknown.text.contains("no horoscope 1d signal"), "{unknown:?}");
-    for exists in ["varcov", "carry", "jump_risk", "macro"] {
+    for exists in ["varcov", "carry", "macro"] {
         assert!(unknown.text.contains(exists), "{}", unknown.text);
     }
 }

@@ -6,7 +6,7 @@ address = "mcp.example.ts.net:8444"        # the Tailscale Serve address that fo
 markets = "http://127.0.0.1:8750"          # galata-markets
 voice   = "http://127.0.0.1:8790"          # the voice service, for the watcher's messages
 data    = "var"                            # where the record is kept, beside this file
-signals = ["varcov", "carry", "jump_risk", "macro"]
+signals = ["varcov", "carry", "macro"]
 
 [orders]
 market_pct = "1"                           # how far from the mid a market order accepts, in percent
