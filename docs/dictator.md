@@ -82,8 +82,10 @@ grant.
    rule is *confirm*, which is every tool until changed. The read tools are
    declared read-only and can be set to *allow*. Leave the order tools
    (`paper_place_order`, `paper_amend_order`, `paper_cancel_order`,
-   `place_order`, `amend_order`, `cancel_order`, `cancel_all_orders`) at
-   *confirm*, and do not tick *Always* for them.
+   `place_order`, `amend_order`, `cancel_order`, `cancel_all_orders`) and,
+   where its grant holds them, the algo switches (`algo_pause`,
+   `algo_resume`, `algo_disable`) at *confirm*, and do not tick *Always* for
+   them.
 
 Dictator's own card is its rule, not galata-mcp's. Whatever it is set to, a
 real order proposed by Dictator is only held: the answer gives the order's id

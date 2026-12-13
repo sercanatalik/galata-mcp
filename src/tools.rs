@@ -37,6 +37,10 @@ impl ToolDef {
     }
 }
 
+fn algo_props() -> Value {
+    json!({"name": s("The algo's name, as `algos` lists it.")})
+}
+
 fn s(description: &str) -> Value {
     json!({"type": "string", "description": description})
 }
@@ -171,6 +175,14 @@ pub fn catalogue() -> Vec<ToolDef> {
             required: &[],
         },
         ToolDef {
+            name: "algos",
+            grant: Grant::Book,
+            read_only: true,
+            description: "Every algo's record as galata-markets serves it: its account, strategy, whether it is enabled and whether it is paused, its limits, and who changed it last and when.",
+            properties: || json!({}),
+            required: &[],
+        },
+        ToolDef {
             name: "paper_place_order",
             grant: Grant::Paper,
             read_only: false,
@@ -201,6 +213,30 @@ pub fn catalogue() -> Vec<ToolDef> {
             description: "What became of an order, by its id: awaiting approval, declined, lapsed, not placed, or what galata-markets says of it once sent; and who proposed it.",
             properties: || json!({"order_id": s("The order's id.")}),
             required: &["order_id"],
+        },
+        ToolDef {
+            name: "algo_pause",
+            grant: Grant::Paper,
+            read_only: false,
+            description: "Pause an enabled algo, at once and with no approval: its resting orders that would open or add to a position are cancelled, those that only reduce one are kept, and it adds nothing until resumed. Positions are kept.",
+            properties: algo_props,
+            required: &["name"],
+        },
+        ToolDef {
+            name: "algo_resume",
+            grant: Grant::Paper,
+            read_only: false,
+            description: "Lift an algo's pause, for an algo on a paper account only. An algo on a real account is resumed from the desk: here it is refused and nothing is sent.",
+            properties: algo_props,
+            required: &["name"],
+        },
+        ToolDef {
+            name: "algo_disable",
+            grant: Grant::Paper,
+            read_only: false,
+            description: "Disable an algo, at once and with no approval: every resting order of its is cancelled and it trades no more. Disabling closes NO position: the answer lists the positions it left open. Enabling an algo is done from the desk, never here.",
+            properties: algo_props,
+            required: &["name"],
         },
         ToolDef {
             name: "place_order",

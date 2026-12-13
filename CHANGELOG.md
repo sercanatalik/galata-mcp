@@ -4,6 +4,14 @@
 
 ### Added
 
+- Algo switches (`add-mcp-algo-switches`): `algos` (grant `book`) reads every
+  algo's record; `algo_pause`, `algo_resume` and `algo_disable` (grant
+  `paper`) stop one at once, with no approval. Only an algo on a paper account
+  is resumed; a real-account one is refused before anything is sent. No tool
+  enables an algo. A disable's answer lists the positions it left open
+  (`left_open`). Each switch is a line of the record under its caller, since
+  galata-markets records it as made by `mcp`. Needs a galata-markets that lets
+  `mcp` stop algos (galata-datawatch, same change).
 - The log names the device: each call, approval, decline and refusal that
   came through Tailscale Serve states the tailnet address Serve says it came
   from. A caller refused through Serve is recorded as `<login> at <address>`.

@@ -147,6 +147,16 @@ answers what is kept, with `starts_later` saying which messages are gone.
 While the voice service is down the tool says so; every other tool still
 answers.
 
+### `algos`
+
+Grant: `book`. Read-only. At most 200 rows. No input.
+
+Every algo's record as galata-markets serves it: its `name`, `strategy`,
+`account` (`<venue>/<alias>`), whether it is `enabled` and whether it is
+`paused`, its `limits`, and `changed_by` and `changed_at` (microseconds) of
+its last change. A change made through galata-mcp reads `changed_by: mcp`;
+galata-mcp's record names the caller.
+
 ## Paper orders (`paper`)
 
 A paper order reaches no venue. It is sent as soon as it is asked for, with
@@ -218,6 +228,58 @@ proposed it: its `state` ([orders.md](orders.md#states)), and once sent, what
 galata-markets says of it (status, filled size, average price, reason). A
 real order is read by a caller holding `trade`. An id galata-mcp never issued
 is unknown.
+
+## Algo switches (`paper`)
+
+A switch stops an algo, and is sent at once with no approval. galata-markets
+checks the same limits again on its side. **No tool enables an algo:**
+enabling can trade at once, and it is done from the desk. Every switch asked
+for, sent or not, is a line of the record under its caller.
+
+### `algo_pause`
+
+Grant: `paper`. Changes.
+
+- `name`: the algo's name, as `algos` lists it.
+
+Pauses an enabled algo, on a paper or a real account. galata-markets cancels
+its resting orders that would open or add to a position, keeps those that only
+reduce one, and closes nothing. The answer passes on galata-markets' answer
+(`changed`, `cancelled`, `unacknowledged`) beside the algo's `account`.
+
+### `algo_resume`
+
+Grant: `paper`. Changes.
+
+- `name`.
+
+Lifts a pause, **for an algo on a paper account only**. A resume lets the
+algo add again, so an algo on a real account is refused here, nothing is
+sent, and it stays paused: it is resumed from the desk.
+
+### `algo_disable`
+
+Grant: `paper`. Changes.
+
+- `name`.
+
+Disables an algo, on a paper or a real account: galata-markets cancels every
+resting order of its, and the algo trades no more. **Disabling closes no
+position.** Where it changed the algo, the answer adds `left_open`: the
+positions its strategy still holds on its account, as galata-markets states
+them, which nothing manages now. Where those cannot be read, `left_open_unread`
+says why, and the disable still stands.
+
+<!-- example: algo_disable -->
+```json
+{"name": "example-algo"}
+```
+
+answers
+
+```json
+{"answer": {"algo": "example-algo", "account": "paper/example-paper", "galata_markets": {"changed": true, "cancelled": 2, …}, "left_open": {…}, "note": "disabling closes no position: …"}}
+```
 
 ## Real orders (`trade`)
 

@@ -380,11 +380,45 @@ async fn with_no_voice_service_configured_the_tool_says_so() {
 async fn every_read_tool_is_marked_read_only_and_no_order_tool_is() {
     let service = Service::start(Setup::default()).await;
     let (_, list) = service.rpc(OWNER, "tools/list", json!({}), json!({})).await;
-    let changes = ["paper_place_order", "paper_amend_order", "paper_cancel_order", "place_order", "amend_order", "cancel_order", "cancel_all_orders"];
+    let changes = [
+        "paper_place_order",
+        "paper_amend_order",
+        "paper_cancel_order",
+        "algo_pause",
+        "algo_resume",
+        "algo_disable",
+        "place_order",
+        "amend_order",
+        "cancel_order",
+        "cancel_all_orders",
+    ];
     let listed = list["result"]["tools"].as_array().unwrap();
-    assert_eq!(listed.len(), 21);
+    assert_eq!(listed.len(), 25);
     for tool in listed {
         let name = tool["name"].as_str().unwrap();
         assert_eq!(tool["annotations"]["readOnlyHint"].as_bool(), Some(!changes.contains(&name)), "{name}");
     }
+}
+
+// ---------------------------------------------------------- algos
+
+#[tokio::test]
+async fn the_algos_are_read_with_the_book_grant_as_galata_markets_serves_them() {
+    let service = Service::start(Setup::default()).await;
+    let read_them = read(&service, READER, "algos", json!({})).await;
+    assert!(read_them.ok, "{read_them:?}");
+    let algos = read_them.json["answer"]["algos"].as_array().unwrap();
+    let paper = algos.iter().find(|a| a["name"] == "algo-paper").unwrap();
+    assert_eq!((&paper["account"], &paper["enabled"], &paper["paused"]), (&json!("paper/example-paper"), &json!(true), &json!(false)));
+    assert_eq!(paper["changed_by"], "controlboard");
+    let real = algos.iter().find(|a| a["name"] == "algo-real").unwrap();
+    assert_eq!(real["limits"]["gross_usd"], "800", "limits are passed on as text");
+    assert_eq!(service.markets.all("GET", "/v1/algos")[0].bearer.as_deref(), Some(MARKETS_TOKEN));
+    // markets alone is not enough.
+    let said = read(&service, GUEST, "algos", json!({})).await.refused.unwrap();
+    assert!(said.contains("needs the grant `book`"), "{said}");
+    // The source down is named.
+    service.markets.fail_on("GET", "/v1/algos", 500, json!("the disk is full"));
+    let failed = read(&service, READER, "algos", json!({})).await;
+    assert!(!failed.ok && failed.text.contains("galata-markets") && failed.text.contains("the disk is full"), "{failed:?}");
 }

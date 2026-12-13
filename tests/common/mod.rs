@@ -59,6 +59,8 @@ pub struct Markets {
     pub real: Mutex<BTreeMap<String, Value>>,
     /// Orders the owner placed by hand: no cancel of galata-mcp's touches them.
     pub hand: Mutex<Vec<String>>,
+    /// The algo records, by name, as galata-markets serves them.
+    pub algos: Mutex<BTreeMap<String, Value>>,
 }
 
 impl Markets {
@@ -329,6 +331,50 @@ async fn handled(stub: Arc<Markets>, method: Method, uri: Uri, headers: HeaderMa
             }
             None => answer(404, json!({"error": "no such order"})),
         },
+        // ---- algos: as galata-markets answers `mcp`, which never enables and resumes a paper algo alone
+        ("GET", ["v1", "algos"]) => answer(200, json!({"algos": stub.algos.lock().unwrap().values().cloned().collect::<Vec<_>>()})),
+        ("GET", ["v1", "algos", name]) => match stub.algos.lock().unwrap().get(*name) {
+            Some(algo) => answer(200, algo.clone()),
+            None => answer(404, json!({"error": format!("no algo {name} is recorded")})),
+        },
+        ("POST", ["v1", "algos", name, verb]) => {
+            let mut algos = stub.algos.lock().unwrap();
+            let Some(algo) = algos.get_mut(*name) else {
+                return answer(404, json!({"error": format!("no algo {name} is recorded")}));
+            };
+            match *verb {
+                "enable" => answer(403, json!({"error": "this client is not granted enabling an algo"})),
+                "disable" => {
+                    if algo["enabled"] == false {
+                        return answer(200, json!({"name": name, "enabled": false, "changed": false, "note": format!("{name} is already disabled; nothing changed")}));
+                    }
+                    algo["enabled"] = json!(false);
+                    algo["paused"] = json!(false);
+                    algo["changed_by"] = json!("mcp");
+                    answer(200, json!({"name": name, "enabled": false, "changed": true, "cancelled": 2, "unacknowledged": []}))
+                }
+                "pause" | "resume" => {
+                    let pause = *verb == "pause";
+                    if algo["enabled"] == false {
+                        return answer(409, json!({"error": format!("{name} is disabled: only an enabled algo is paused or resumed")}));
+                    }
+                    if !pause && algo["venue"] != "paper" {
+                        return answer(403, json!({"error": format!("{name} trades a real account: this client resumes only a paper algo")}));
+                    }
+                    if algo["paused"] == pause {
+                        return answer(200, json!({"name": name, "paused": pause, "changed": false}));
+                    }
+                    algo["paused"] = json!(pause);
+                    algo["changed_by"] = json!("mcp");
+                    if pause {
+                        answer(200, json!({"name": name, "paused": true, "changed": true, "cancelled": 1, "unacknowledged": []}))
+                    } else {
+                        answer(200, json!({"name": name, "paused": false, "changed": true}))
+                    }
+                }
+                other => text(404, &format!("no algo switch {other}")),
+            }
+        }
         _ => text(404, "the stub has no such route"),
     }
 }
@@ -341,6 +387,16 @@ pub async fn start_markets() -> (Arc<Markets>, String) {
     stub.fills.store(3, Ordering::SeqCst);
     stub.instruments.store(3, Ordering::SeqCst);
     stub.hand.lock().unwrap().push("hand-1".to_string());
+    {
+        let mut algos = stub.algos.lock().unwrap();
+        // One algo on the paper account, one on a real account.
+        algos.insert("algo-paper".into(), json!({"name": "algo-paper", "strategy": "example", "venue": "paper", "alias": "example-paper",
+            "account": "paper/example-paper", "enabled": true, "paused": false, "changed_by": "controlboard", "changed_at": NOW_MS * 1000 - 60_000_000}));
+        algos.insert("algo-real".into(), json!({"name": "algo-real", "strategy": "s1", "venue": "hyperliquid", "alias": "acct_s1",
+            "account": "hyperliquid/acct_s1", "enabled": true, "paused": false, "number": 1,
+            "limits": {"order_usd": "100", "instrument_usd": "500", "gross_usd": "800"},
+            "changed_by": "controlboard", "changed_at": NOW_MS * 1000 - 60_000_000}));
+    }
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let router = Router::new().fallback(markets).with_state(stub.clone());
