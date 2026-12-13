@@ -77,9 +77,12 @@ fn every_tool_has_a_section_with_its_grant_its_inputs_and_whether_it_changes_any
         let name = heading.trim_end_matches('`');
         assert!(catalogue.iter().any(|t| t.name == name), "docs/tools.md documents `{name}`, which is no tool");
     }
-    // Only order tools lack the read-only mark.
+    // Only order tools and algo switches lack the read-only mark.
     let changes: Vec<&str> = catalogue.iter().filter(|t| !t.read_only).map(|t| t.name).collect();
-    assert_eq!(changes, ["paper_place_order", "paper_amend_order", "paper_cancel_order", "place_order", "amend_order", "cancel_order", "cancel_all_orders"]);
+    assert_eq!(
+        changes,
+        ["paper_place_order", "paper_amend_order", "paper_cancel_order", "algo_pause", "algo_resume", "algo_disable", "place_order", "amend_order", "cancel_order", "cancel_all_orders"]
+    );
     // The caps are the code's.
     assert!(doc.contains(&format!("At most {} candles", tools::CANDLES)));
     assert!(doc.contains(&format!("At most {} fills", tools::FILLS)));

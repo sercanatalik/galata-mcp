@@ -6,8 +6,8 @@ use common::{ADDRESS, As, MARKETS_TOKEN, Service, Setup, VOICE_TOKEN, client_tok
 use serde_json::{Value, json};
 
 const MARKETS: [&str; 6] = ["whoami", "health", "prices", "candles", "instruments", "signals"];
-const BOOK: [&str; 6] = ["accounts", "account_state", "fills", "strategies", "risk", "watcher_messages"];
-const PAPER: [&str; 4] = ["paper_place_order", "paper_amend_order", "paper_cancel_order", "order"];
+const BOOK: [&str; 7] = ["accounts", "account_state", "fills", "strategies", "risk", "watcher_messages", "algos"];
+const PAPER: [&str; 7] = ["paper_place_order", "paper_amend_order", "paper_cancel_order", "order", "algo_pause", "algo_resume", "algo_disable"];
 const TRADE: [&str; 5] = ["place_order", "amend_order", "cancel_order", "cancel_all_orders", "open_orders"];
 
 fn up_to(groups: &[&[&str]]) -> Vec<String> {

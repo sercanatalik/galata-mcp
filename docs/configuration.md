@@ -124,12 +124,14 @@ Each caller holds one. Each includes those before it.
 | Grant | Covers |
 |---|---|
 | `markets` | `whoami`, `health`, `prices`, `candles`, `instruments`, `signals` |
-| `book` | also `accounts`, `account_state`, `fills`, `strategies`, `risk`, `watcher_messages` |
-| `paper` | also `paper_place_order`, `paper_amend_order`, `paper_cancel_order`, `order` |
+| `book` | also `accounts`, `account_state`, `fills`, `strategies`, `risk`, `watcher_messages`, `algos` |
+| `paper` | also `paper_place_order`, `paper_amend_order`, `paper_cancel_order`, `order`, `algo_pause`, `algo_resume`, `algo_disable` |
 | `trade` | also `place_order`, `amend_order`, `cancel_order`, `cancel_all_orders`, `open_orders` |
 
 A caller is listed exactly the tools its grant covers, the same every time. A
-tool outside the grant is refused, naming the grant it needs. `trade` lets a
+tool outside the grant is refused, naming the grant it needs. `paper` also
+lets a caller stop an algo (pause, disable, resume a paper one); none enables
+one. `trade` lets a
 caller *propose* a real order; only a tailnet login holding `trade` approves
 one ([orders.md](orders.md)).
 
@@ -168,6 +170,7 @@ order's lines have its `id`.
 | `approved` | The approval: `by` (the login) and `how` (`form` or `page`). |
 | `sent` | galata-markets took the order: `answer`. With a `reason` instead, its answer was lost; the order was sent once and its id tells what became of it. |
 | `rejected` | galata-markets refused the order: `reason`, as given. |
+| `algo_pause`, `algo_resume`, `algo_disable` | A switch asked for: `id` is the algo's name, `sent` whether it reached galata-markets, and its `answer` or the `reason` it was refused. galata-markets records the change as made by `mcp`; this line names the caller. |
 | `not_placed` | galata-markets did not store the order, so it was not placed: `reason`. |
 | `declined` | The approver declined, or the proposer withdrew it: `reason`. |
 | `lapsed` | It was not approved in time, or galata-mcp restarted first: `reason`. |

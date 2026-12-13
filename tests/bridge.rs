@@ -82,7 +82,7 @@ async fn a_client_lists_and_calls_through_the_bridge_under_its_own_name() {
     // The tool list of the client's grant, with nothing of the newer revision in it.
     let list = bridge.ask(json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).await;
     let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["whoami", "health", "prices", "candles", "instruments", "signals", "accounts", "account_state", "fills", "strategies", "risk", "watcher_messages"]);
+    assert_eq!(names, ["whoami", "health", "prices", "candles", "instruments", "signals", "accounts", "account_state", "fills", "strategies", "risk", "watcher_messages", "algos"]);
     assert_eq!(list["result"].as_object().unwrap().keys().collect::<Vec<_>>(), ["tools"]);
     assert_eq!(list["result"]["tools"][2]["annotations"]["readOnlyHint"], true);
     assert_eq!(list["result"]["tools"][2]["inputSchema"]["required"], json!(["venue", "tickers"]));

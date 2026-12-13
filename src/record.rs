@@ -40,7 +40,7 @@ pub struct Order {
 pub const STATES: [&str; 6] = ["awaiting_approval", "declined", "lapsed", "not_placed", "rejected", "sent"];
 
 /// Every event a line of the record states (`docs/configuration.md` describes each).
-pub const EVENTS: [&str; 19] = [
+pub const EVENTS: [&str; 22] = [
     "refused",
     "paper_order",
     "paper_amend",
@@ -60,6 +60,9 @@ pub const EVENTS: [&str; 19] = [
     "amend_lapsed",
     "amend_sent",
     "amend_refused",
+    "algo_pause",
+    "algo_resume",
+    "algo_disable",
 ];
 
 pub struct Record {

@@ -89,6 +89,33 @@ struct Held {
     shown: Vec<(String, String)>,
 }
 
+/// A switch galata-mcp may send. There is no enable: it is done from the desk.
+#[derive(Clone, Copy)]
+enum Switch {
+    Pause,
+    Resume,
+    Disable,
+}
+
+impl Switch {
+    fn verb(self) -> &'static str {
+        match self {
+            Switch::Pause => "pause",
+            Switch::Resume => "resume",
+            Switch::Disable => "disable",
+        }
+    }
+
+    /// Its event in the record.
+    fn event(self) -> &'static str {
+        match self {
+            Switch::Pause => "algo_pause",
+            Switch::Resume => "algo_resume",
+            Switch::Disable => "algo_disable",
+        }
+    }
+}
+
 fn fail(fault: Fault) -> Reply {
     Reply::Fail(fault.told())
 }
@@ -356,10 +383,14 @@ impl App {
                 }
             }
             "watcher_messages" => self.watcher_messages(args).await?,
+            "algos" => m.get("/v1/algos", &[]).await.map_or_else(fail, |v| bounded(&v, tools::ROWS, "")),
             "paper_place_order" => self.paper_place(caller, args).await?,
             "paper_amend_order" => self.paper_change(caller, args, true).await?,
             "paper_cancel_order" => self.paper_change(caller, args, false).await?,
             "order" => self.order(caller, args).await?,
+            "algo_pause" => self.algo_switch(caller, args, Switch::Pause).await?,
+            "algo_resume" => self.algo_switch(caller, args, Switch::Resume).await?,
+            "algo_disable" => self.algo_switch(caller, args, Switch::Disable).await?,
             "place_order" => self.place(caller, args, with).await?,
             "amend_order" => self.amend(caller, args, with).await?,
             "cancel_order" => self.cancel(caller, args).await?,
@@ -445,6 +476,64 @@ impl App {
             Ok((held, _)) => Ok(Reply::Answer(held)),
             Err(why) => Ok(Reply::Fail(why)),
         }
+    }
+
+    // ---------------------------------------------------------- algo switches
+
+    /// Pause, resume or disable an algo (`add-mcp-algo-switches`). Each is
+    /// sent at once: it only stops an algo, and galata-markets checks the
+    /// same limits again. A real-account algo is never resumed from here, and
+    /// no algo is ever enabled. Every switch asked for is kept in the record
+    /// under its caller, since galata-markets knows them all as `mcp`.
+    async fn algo_switch(&self, caller: &Caller, args: &Args, switch: Switch) -> Result<Reply, String> {
+        let name = orders::need(args, "name")?;
+        let event = switch.event();
+        let keep = |more: Value| self.record.step(self.clock.now_ms(), caller.name(), event, &name, more);
+        let algo = match self.markets.get(&format!("/v1/algos/{}", seg(&name)), &[]).await {
+            Ok(algo) => algo,
+            Err(fault) => {
+                let reason = fault.told();
+                keep(json!({"sent": false, "reason": reason}));
+                return Ok(Reply::Fail(format!("{reason}: nothing was sent")));
+            }
+        };
+        let (venue, alias) = (algo["venue"].as_str().unwrap_or("paper").to_string(), algo["alias"].as_str().unwrap_or("").to_string());
+        let account = format!("{venue}/{alias}");
+        if matches!(switch, Switch::Resume) && venue != "paper" {
+            let reason = format!("`{name}` trades the real account {account}: a real-account algo is resumed from the desk, never here");
+            keep(json!({"sent": false, "reason": reason}));
+            return Ok(Reply::Fail(format!("{reason}. Nothing was sent; it stays paused")));
+        }
+        let path = format!("/v1/algos/{}/{}", seg(&name), switch.verb());
+        let answer = match self.markets.ask(Method::POST, &path, &[], None).await {
+            Ok((_, answer)) => answer,
+            Err(fault) => {
+                let reason = fault.told();
+                keep(json!({"sent": true, "reason": reason}));
+                return Ok(Reply::Fail(reason));
+            }
+        };
+        keep(json!({"sent": true, "answer": answer}));
+        let mut reply = json!({"algo": name, "account": account, "galata_markets": answer});
+        if matches!(switch, Switch::Disable) && answer["changed"].as_bool() == Some(true) {
+            let strategy = algo["strategy"].as_str().unwrap_or("").to_string();
+            let positions = format!("/v1/strategies/{}/{}/{}", seg(&venue), seg(&alias), seg(&strategy));
+            match self.markets.get(&positions, &[]).await {
+                Ok(held) => {
+                    reply["left_open"] = held;
+                    reply["note"] = json!(format!(
+                        "disabling closes no position: `left_open` is what strategy `{strategy}` still holds on {account}, as galata-markets states it, and nothing manages it now"
+                    ));
+                }
+                Err(fault) => {
+                    reply["left_open_unread"] = json!(fault.told());
+                    reply["note"] = json!(format!(
+                        "disabling closes no position, and the positions strategy `{strategy}` still holds on {account} could not be read: read them with `strategies`"
+                    ));
+                }
+            }
+        }
+        Ok(bounded(&reply, tools::ROWS, ""))
     }
 
     // ---------------------------------------------------------- paper orders
