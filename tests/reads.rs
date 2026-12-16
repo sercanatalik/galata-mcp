@@ -387,13 +387,15 @@ async fn every_read_tool_is_marked_read_only_and_no_order_tool_is() {
         "algo_pause",
         "algo_resume",
         "algo_disable",
+        "pnl_start",
+        "pnl_start_clear",
         "place_order",
         "amend_order",
         "cancel_order",
         "cancel_all_orders",
     ];
     let listed = list["result"]["tools"].as_array().unwrap();
-    assert_eq!(listed.len(), 25);
+    assert_eq!(listed.len(), 27);
     for tool in listed {
         let name = tool["name"].as_str().unwrap();
         assert_eq!(tool["annotations"]["readOnlyHint"].as_bool(), Some(!changes.contains(&name)), "{name}");

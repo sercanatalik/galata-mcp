@@ -4,6 +4,13 @@
 
 ### Added
 
+- A strategy's PnL start (`add-strategy-pnl-start`): `pnl_start` and
+  `pnl_start_clear` (grant `paper`) set or clear where galata-markets counts
+  a strategy's PnL from, at once with no approval. A start takes `at` (left
+  out, now) and the prices then by ticker (`marks`; left out, galata-markets'
+  own). Nothing trades. Each is a line of the record under its caller. Needs
+  a galata-markets that grants `mcp` a PnL start (galata-datawatch, same
+  change).
 - Algo switches (`add-mcp-algo-switches`): `algos` (grant `book`) reads every
   algo's record; `algo_pause`, `algo_resume` and `algo_disable` (grant
   `paper`) stop one at once, with no approval. Only an algo on a paper account
