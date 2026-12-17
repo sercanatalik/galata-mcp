@@ -391,6 +391,8 @@ impl App {
             "algo_pause" => self.algo_switch(caller, args, Switch::Pause).await?,
             "algo_resume" => self.algo_switch(caller, args, Switch::Resume).await?,
             "algo_disable" => self.algo_switch(caller, args, Switch::Disable).await?,
+            "pnl_start" => self.pnl_start(caller, args, true).await?,
+            "pnl_start_clear" => self.pnl_start(caller, args, false).await?,
             "place_order" => self.place(caller, args, with).await?,
             "amend_order" => self.amend(caller, args, with).await?,
             "cancel_order" => self.cancel(caller, args).await?,
@@ -534,6 +536,47 @@ impl App {
             }
         }
         Ok(bounded(&reply, tools::ROWS, ""))
+    }
+
+    /// Set (`set`) or clear a strategy's PnL start, at once. Nothing trades:
+    /// it changes what galata-markets reports. Every one asked for is kept in
+    /// the record under its caller, since galata-markets knows them all as
+    /// `mcp`.
+    async fn pnl_start(&self, caller: &Caller, args: &Args, set: bool) -> Result<Reply, String> {
+        let (venue, account, strategy) = (orders::need(args, "venue")?, orders::need(args, "account")?, orders::need(args, "strategy")?);
+        let mut body = serde_json::Map::new();
+        if set {
+            if let Some(at) = orders::micros(args, "at")? {
+                body.insert("at".into(), json!(at));
+            }
+            match args.get("marks") {
+                None | Some(Value::Null) => {}
+                Some(Value::Object(marks)) => {
+                    for (ticker, price) in marks {
+                        let one = serde_json::Map::from_iter([(ticker.clone(), price.clone())]);
+                        orders::amount(&one, ticker)?.ok_or_else(|| format!("`marks`: `{ticker}` has no price"))?;
+                    }
+                    body.insert("marks".into(), Value::Object(marks.clone()));
+                }
+                Some(_) => return Err("`marks` must be an object of prices by ticker, such as {\"BTC\": \"100000\"}".into()),
+            }
+        }
+        let event = if set { "pnl_start" } else { "pnl_start_clear" };
+        let id = format!("{venue}/{account}/{strategy}");
+        let path = format!("/v1/strategies/{}/{}/{}/pnl-from", seg(&venue), seg(&account), seg(&strategy));
+        let (method, sent) = if set { (Method::PUT, Some(Value::Object(body.clone()))) } else { (Method::DELETE, None) };
+        let keep = |more: Value| self.record.step(self.clock.now_ms(), caller.name(), event, &id, more);
+        match self.markets.ask(method, &path, &[], sent.as_ref()).await {
+            Ok((_, answer)) => {
+                keep(json!({"sent": true, "asked": body, "answer": answer}));
+                Ok(bounded(&json!({"strategy": strategy, "account": format!("{venue}/{account}"), "galata_markets": answer}), tools::ROWS, ""))
+            }
+            Err(fault) => {
+                let reason = fault.told();
+                keep(json!({"sent": true, "asked": body, "reason": reason}));
+                Ok(Reply::Fail(format!("{reason}: nothing was changed")))
+            }
+        }
     }
 
     // ---------------------------------------------------------- paper orders

@@ -84,8 +84,8 @@ grant.
    (`paper_place_order`, `paper_amend_order`, `paper_cancel_order`,
    `place_order`, `amend_order`, `cancel_order`, `cancel_all_orders`) and,
    where its grant holds them, the algo switches (`algo_pause`,
-   `algo_resume`, `algo_disable`) at *confirm*, and do not tick *Always* for
-   them.
+   `algo_resume`, `algo_disable`) and a strategy's PnL start (`pnl_start`,
+   `pnl_start_clear`) at *confirm*, and do not tick *Always* for them.
 
 Dictator's own card is its rule, not galata-mcp's. Whatever it is set to, a
 real order proposed by Dictator is only held: the answer gives the order's id

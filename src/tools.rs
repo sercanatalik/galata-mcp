@@ -41,6 +41,16 @@ fn algo_props() -> Value {
     json!({"name": s("The algo's name, as `algos` lists it.")})
 }
 
+fn start_props() -> Value {
+    json!({
+        "venue": s("The venue, such as `hyperliquid`."),
+        "account": s("The account's alias."),
+        "strategy": s("The strategy, as `strategies` lists it."),
+        "at": t("The start, in microseconds since 1970. Left out, now."),
+        "marks": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The price of each instrument the strategy held at the start, by ticker, as decimal text such as {\"BTC\": \"100000\"}. Left out, galata-markets prices them: live within two minutes of now, else from its one-minute bars."},
+    })
+}
+
 fn s(description: &str) -> Value {
     json!({"type": "string", "description": description})
 }
@@ -237,6 +247,22 @@ pub fn catalogue() -> Vec<ToolDef> {
             description: "Disable an algo, at once and with no approval: every resting order of its is cancelled and it trades no more. Disabling closes NO position: the answer lists the positions it left open. Enabling an algo is done from the desk, never here.",
             properties: algo_props,
             required: &["name"],
+        },
+        ToolDef {
+            name: "pnl_start",
+            grant: Grant::Paper,
+            read_only: false,
+            description: "Count a strategy's PnL from a start, at once and with no approval: before it is dropped, and what it held is taken as entered at the price then. Every period counts from it; `strategies` still gives the whole history with `period` all and galata-markets' `lifetime`. It changes what is reported, never an order or a position.",
+            properties: start_props,
+            required: &["venue", "account", "strategy"],
+        },
+        ToolDef {
+            name: "pnl_start_clear",
+            grant: Grant::Paper,
+            read_only: false,
+            description: "Clear a strategy's PnL start, at once and with no approval: its PnL counts over its whole history again. The start is kept in its history.",
+            properties: || json!({"venue": s("The venue."), "account": s("The account's alias."), "strategy": s("The strategy.")}),
+            required: &["venue", "account", "strategy"],
         },
         ToolDef {
             name: "place_order",

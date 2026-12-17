@@ -331,6 +331,16 @@ async fn handled(stub: Arc<Markets>, method: Method, uri: Uri, headers: HeaderMa
             }
             None => answer(404, json!({"error": "no such order"})),
         },
+        // ---- a strategy's PnL start: a strategy named `nobody` is one the account never held
+        ("PUT", ["v1", "strategies", _, _, "nobody", "pnl-from"]) => answer(404, json!({"error": "no strategy nobody is held"})),
+        ("PUT", ["v1", "strategies", _, _, strategy, "pnl-from"]) => {
+            let at = body.get("at").cloned().unwrap_or(json!(NOW_MS * 1000));
+            let given = body.get("marks").cloned().unwrap_or(json!({}));
+            let marks = if given.as_object().is_some_and(|m| !m.is_empty()) { given.clone() } else { json!({"BTC": "60000"}) };
+            let source = if given.as_object().is_some_and(|m| !m.is_empty()) { "given" } else { "live" };
+            answer(200, json!({"strategy": strategy, "pnl_from": at, "marks": marks, "sources": {"BTC": source}, "before": null}))
+        }
+        ("DELETE", ["v1", "strategies", _, _, strategy, "pnl-from"]) => answer(200, json!({"strategy": strategy, "cleared": true, "before": NOW_MS * 1000})),
         // ---- algos: as galata-markets answers `mcp`, which never enables and resumes a paper algo alone
         ("GET", ["v1", "algos"]) => answer(200, json!({"algos": stub.algos.lock().unwrap().values().cloned().collect::<Vec<_>>()})),
         ("GET", ["v1", "algos", name]) => match stub.algos.lock().unwrap().get(*name) {

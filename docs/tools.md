@@ -281,6 +281,53 @@ answers
 {"answer": {"algo": "example-algo", "account": "paper/example-paper", "galata_markets": {"changed": true, "cancelled": 2, …}, "left_open": {…}, "note": "disabling closes no position: …"}}
 ```
 
+## A strategy's PnL start (`paper`)
+
+A start is where galata-markets counts a strategy's PnL from
+(`add-strategy-pnl-start`). It is set and cleared at once with no approval:
+it changes what is reported, never an order or a position. galata-markets
+records it as made by `mcp`; each one asked for, sent or not, is a line of
+the record under its caller.
+
+### `pnl_start`
+
+Grant: `paper`. Changes.
+
+- `venue`, `account`: the account.
+- `strategy`: the strategy, as `strategies` lists it.
+- `at`: the start, in microseconds since 1970. Left out, now. A start in
+  the future is refused.
+- `marks`: the price of each instrument the strategy held at the start, by
+  ticker, as decimal text. Left out, galata-markets prices them: live within
+  two minutes of now, else from its one-minute bars. Where it has no price for
+  one, it refuses and names it, and nothing is stored.
+
+Before the start the strategy's realised PnL, fees and funding are dropped,
+and what it held is taken as entered at the price then: its PnL is zero at
+the start. Every period counts from it. The answer passes on galata-markets'
+answer: `pnl_from`, the `marks` and their `sources` (`given`, `live`,
+`tape`), and the start it replaced (`before`).
+
+<!-- example: pnl_start -->
+```json
+{"venue": "hyperliquid", "account": "example_s1", "strategy": "example", "at": "1797395635856030", "marks": {"BTC": "100000"}}
+```
+
+answers
+
+```json
+{"answer": {"strategy": "example", "account": "hyperliquid/example_s1", "galata_markets": {"pnl_from": 1797395635856030, "marks": {"BTC": "100000"}, "sources": {"BTC": "given"}, "before": null, …}}}
+```
+
+### `pnl_start_clear`
+
+Grant: `paper`. Changes.
+
+- `venue`, `account`, `strategy`.
+
+Clears the start: the strategy's PnL counts over its whole history again.
+galata-markets keeps the start in the strategy's history.
+
 ## Real orders (`trade`)
 
 [orders.md](orders.md) describes approval. In short: `place_order` and
