@@ -69,4 +69,6 @@ Tests start the real service on loopback against a stub of galata-markets and
 of the voice feed, and call it as a tailnet login or a local client would.
 Every name in this repository is a placeholder (`acct`, `example-paper`,
 `owner@example.com`, `mcp.example.ts.net`); `scripts/check-names.sh` refuses a
-real one.
+real one. The real names are not in the repository either: the guard reads them
+from the untracked `var/names.local` (a pattern, a tab, what it is, per line),
+and without one checks a fixture name nobody uses.
