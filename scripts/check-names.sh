@@ -7,24 +7,41 @@
 # The patterns are kept loose on purpose: a false alarm costs a rename, a
 # miss publishes a name.
 #
+# The real names are private, so this file does not hold them: they come from
+# a names file the repository does not track, `var/names.local` (or the file
+# GALATA_NAMES_FILE names), one line each, an extended regular expression, a
+# tab, then what it is. Where there is no such file, a fixture name nobody
+# uses stands in, so CI still runs every check.
+#
 # Usage: scripts/check-names.sh [directory]   (default: the repository)
 set -euo pipefail
 
-root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
+here="$(cd "$(dirname "$0")/.." && pwd)"
+root="${1:-$here}"
+names_file="${GALATA_NAMES_FILE:-$here/var/names.local}"
 cd "$root"
 
-# Each line: an extended regular expression, then what it is.
+# Each line: an extended regular expression, then what it is. These name no
+# one: a real mail address and a tailnet machine name, by their shape.
 patterns='
-(^|[^a-z_])(main|owner)_s[0-9]+([^a-z0-9_]|$)	a real ledger alias
-(hyperliquid|derive|account[=":/ ]+|alias[=":/ ]+)[/"'"'"' ]*(main|owner)(["'"'"' /,]|$)	a real ledger alias
-(^|[^a-z-])measure-p([^a-z]|$)	a real paper account
-(^|[^a-z-])punter([^a-z]|$)	a real paper account or strategy
-(^|[^a-z-])probe-[ab]([^a-z]|$)	a real strategy
-(account|alias|paper)[=":/ ]+[/"'"'"' ]*empty(["'"'"' /,]|$)	a real paper account
-helixio|helixrs	the previous reference implementation, by name
 @(gmail|googlemail|icloud|outlook|hotmail|proton|protonmail|yahoo)\.	a real mail address
 [a-z0-9-]+\.[a-z0-9-]+\.ts\.net	a tailnet machine name
 '
+
+if [ -f "$names_file" ]; then
+  private="$(grep -v '^[[:space:]]*#' "$names_file" | grep -v '^[[:space:]]*$' || true)"
+  if [ -z "$private" ]; then
+    echo "check-names: $names_file names nothing — refusing to pass on it" >&2
+    exit 2
+  fi
+  if printf '%s\n' "$private" | grep -qv $'\t'; then
+    echo "check-names: every line of $names_file is a pattern, a tab, then what it is" >&2
+    exit 2
+  fi
+else
+  private=$'(^|[^a-z-])fixture-name-nobody-uses([^a-z]|$)\ta fixture name, where there is no names file'
+fi
+patterns="$patterns$private"
 
 files() {
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
