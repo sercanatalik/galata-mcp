@@ -87,6 +87,11 @@ pub struct Asked {
 
 /// Read an order's terms. Every refusal names the field.
 pub fn asked(args: &Map<String, Value>) -> Result<Asked, String> {
+    for field in ["execution_mode", "managed", "permission", "trail", "trailing_stop", "oco", "bracket", "schedule", "guarantee"] {
+        if args.contains_key(field) {
+            return Err(format!("`{field}` is unsupported here"));
+        }
+    }
     for trigger in ["trigger_price", "take_profit", "stop_loss", "tp", "sl", "trigger"] {
         if args.contains_key(trigger) {
             return Err(format!("`{trigger}`: take-profit and stop-loss orders are unsupported here"));
@@ -312,6 +317,15 @@ mod tests {
         let args = json!({"venue": "v", "account": "acct", "ticker": "BTC", "side": "buy", "size": "1", "type": "limit"});
         let refusal = asked(args.as_object().unwrap()).unwrap_err();
         assert!(refusal.contains("`price`"), "{refusal}");
+    }
+
+    #[test]
+    fn guarantees_cannot_be_silently_ignored() {
+        for key in ["managed", "trail", "permission", "oco", "execution_mode"] {
+            let mut args = json!({"venue":"v","account":"acct","ticker":"BTC","side":"buy","size":"1","price":"10","type":"limit"});
+            args[key] = json!(true);
+            assert!(asked(args.as_object().unwrap()).unwrap_err().contains("unsupported"));
+        }
     }
 
     #[test]

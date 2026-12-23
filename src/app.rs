@@ -264,6 +264,11 @@ impl App {
         Ok(match tool {
             "whoami" => Reply::Answer(json!({
                 "name": caller.name(), "kind": caller.kind(), "grant": caller.grant.name(),
+                "execution": (caller.grant >= Grant::Trade).then(|| json!({
+                    "version": 1, "owner": "mcp", "limit": "native", "market": "bounded_ioc",
+                    "managed": "unsupported", "protection": "unsupported", "twap": "unsupported",
+                    "outage": "reconcile_before_retry",
+                })),
                 "real_orders": if caller.grant < Grant::Trade {
                     "not granted"
                 } else if caller.is_login() && !self.config.confirm.page_only {
@@ -701,8 +706,16 @@ impl App {
                 format!("/v1/exec/{}/{}/orders/{}", seg(&order.venue), seg(&order.account), seg(&id))
             };
             match self.markets.get(&path, &[]).await {
-                Ok(said) => answer["galata_markets"] = said,
-                Err(fault) => answer["galata_markets_error"] = json!(fault.told()),
+                Ok(said) => {
+                    if said["execution"]["version"] == 1 {
+                        answer["execution"] = said["execution"].clone();
+                    }
+                    answer["galata_markets"] = said;
+                }
+                Err(fault) => {
+                    answer["execution"] = json!({"version":1,"lifecycle":"unknown","outage":"reconcile_before_retry"});
+                    answer["galata_markets_error"] = json!(fault.told());
+                }
             }
         }
         Ok(Reply::Answer(answer))

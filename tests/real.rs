@@ -256,6 +256,11 @@ async fn an_approved_order_is_sent_once_with_the_terms_shown_and_the_record_says
     let read = service.call(DICTATOR, "order", json!({"order_id": id})).await.json;
     assert_eq!((read["state"].as_str(), read["approved_by"].as_str(), read["approved_how"].as_str(), read["proposed_by"].as_str()), (Some("sent"), Some("owner@example.com"), Some("page"), Some("dictator")));
     assert_eq!((read["galata_markets"]["status"].as_str(), read["galata_markets"]["filled"].as_str()), (Some("open"), Some("0")));
+    assert!(read.get("execution").is_none());
+    let report = json!({"version":1,"owner":"mcp","mode":"native","lifecycle":"partial","outage":"reconcile_before_retry"});
+    service.markets.real.lock().unwrap().get_mut(&id).unwrap()["execution"] = report.clone();
+    let updated = service.call(DICTATOR, "order", json!({"order_id": id})).await.json;
+    assert_eq!(updated["execution"], report);
     // The record: proposed by one, approved by the other on the page, the id in both, then sent.
     let record = service.record();
     let events: Vec<(&str, &str, &str)> = record.iter().map(|l| (l["event"].as_str().unwrap(), l["caller"].as_str().unwrap(), l["id"].as_str().unwrap_or(""))).collect();
